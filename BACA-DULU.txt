@@ -251,9 +251,14 @@ YANG PERLU DIKETAHUI
     server untuk SETIAP pesan, jadi tidak ada yang bisa menulis atas nama
     temannya. Murid yang belum masuk melihat panelnya tetapi tidak bisa
     mengetik, beserta alasannya.
-    MASUK DARI DALAM GAME. Kalau akunmu belum dikenali obrolan, panel
-    menampilkan tombol Masuk; tekan itu dan panel berubah menjadi formulir
-    nama + PIN. Tidak perlu keluar dulu ke halaman depan. Ini penting karena
+    MASUK DARI DALAM GAME. Kalau akunmu belum dikenali obrolan, panel langsung
+    menampilkan formulir nama + PIN (kursor sudah di kolom nama). Tidak perlu
+    keluar dulu ke halaman depan.
+    MENGETIK. Selama belum masuk, huruf yang diketik TETAP tampil di kotak
+    pesan dan tidak hilang; yang belum bisa hanya MENGIRIM, dan Enter
+    menjelaskan apa yang kurang. Dulu isinya disembunyikan supaya "tidak
+    menjanjikan" pengiriman — akibatnya murid melihat hurufnya tidak muncul dan
+    menyimpulkan obrolannya rusak. Ini penting karena
     memilih "Lanjutkan" saat jaringan mati memang tidak menyimpan PIN, jadi
     dulu panel menolak menulis padahal permainan jalan normal.
     Akun yang terdaftar tetapi belum ditandai "terdaftar" di peramban dicoba
@@ -310,6 +315,18 @@ YANG PERLU DIKETAHUI
   diterima, jadi tidak diulang selamanya. Dulu SEMUA jawaban gagal dibuang,
   termasuk "Aksi tidak dikenal" dari server versi lama, sehingga hasil remedial
   murid hilang diam-diam sesudah layar mengatakan "ditahan".
+- HASIL REMEDIAL/PENGAYAAN TETAP DICATAT WALAU MURID BELUM MASUK. Murid yang
+  membuka tautan lalu menekan "Lanjutkan" belum punya nama + PIN di
+  perambannya. Kalau ia menempuh remedial seperti itu, hasilnya disimpan di
+  peramban dan layar hasil menulis "ditahan; masuk supaya tercatat atas
+  namamu". Begitu ia masuk, hasil itu langsung dikirim memakai namanya.
+  Nilai ujian BAB berbeda: yang itu tidak disimpan tanpa nama, karena angkanya
+  harus tercatat atas nama murid — layarnya menyarankan masuk lebih dulu.
+- Tab `Rekap Nilai` ditulis ulang dari sel A1 setiap kali ada nilai masuk.
+  Lebar rentangnya memakai jumlah kolom JUDUL, dan baris murid yang lebih
+  pendek diisi sel kosong. Tanpa itu, satu baris murid tanpa nilai bisa
+  membuat seluruh penulisan gagal dan judul kolom bergeser — nilai remedial
+  lalu tampak masuk ke kolom pengayaan, tanpa galat apa pun di layar.
 
 KODE DEBUG (HANYA UNTUK MENGUJI)
 
@@ -415,6 +432,11 @@ kalau jsdom belum terpasang.
                                      # enam keadaan: tidak ada tulisan keluar
                                      # panel atau bertumpuk, kalimat alasan dan
                                      # formulir masuk tergambar utuh
+  node tools/uji-obrolan-ketik.mjs   # MENGETIK di panel obrolan: formulir
+                                     # langsung terbuka dengan kursor di NAMA,
+                                     # huruf benar-benar masuk, ketikan tetap
+                                     # tergambar walau belum bisa mengirim, dan
+                                     # Enter tidak menghapus yang sudah ditulis
   node tools/gabung-server.mjs       # buat ulang apps-script/Server-Lengkap.gs
                                      # dari Code.gs + Obrolan.gs
                                      # diuji tanpa Google: nilai di bawah 80

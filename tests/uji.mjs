@@ -1262,6 +1262,52 @@ for (const k of ['X', 'XI', 'XII']) {
     globalThis.localStorage = simpanLs;
   }
 
+  // --- remedial selesai SEBELUM murid masuk
+  // Murid yang membuka tautan lalu menekan "Lanjutkan" belum punya nama+PIN di
+  // perambannya. Dulu `kirimJalur` langsung berhenti di situ: hasil remedialnya
+  // tidak dikirim, tidak disimpan, dan hilang begitu layar ditutup — padahal
+  // justru murid seperti itulah yang paling sering memakai remedial.
+  {
+    const simpan = globalThis.fetch;
+    const simpanLs = globalThis.localStorage;
+    const isiLs = {};
+    globalThis.localStorage = {
+      getItem: (k) => (k in isiLs ? isiLs[k] : null),
+      setItem: (k, v) => { isiLs[k] = String(v); },
+      removeItem: (k) => { delete isiLs[k]; },
+    };
+    const terkirim = [];
+    globalThis.fetch = async (_u, opt) => {
+      terkirim.push(JSON.parse(opt.body));
+      return { text: async () => '{"ok":true,"lulus":false}' };
+    };
+
+    const r = await api.kirimJalur({
+      jalur: 'remedial', judul: 'Ujian Remedial', benar: 32, jumlah: 50, nilai: 64,
+      kelas: 'X-M / X-13', perBab: { 'x-wahyu': { benar: 9, jumlah: 10 } },
+    });
+    ok('tanpa akun: hasil remedial DICATAT, bukan hilang',
+      r.antre === true && r.belumMasuk === true && api.jumlahAntre() === 1, JSON.stringify(r));
+    ok('tanpa akun: belum ada yang dikirim ke server', terkirim.length === 0, String(terkirim.length));
+
+    await api.kirimAntre();
+    ok('tanpa akun: kirim ulang TIDAK membuang catatan', api.jumlahAntre() === 1, String(api.jumlahAntre()));
+
+    isiLs.lk_murid = JSON.stringify({ nama: 'ahmad', kelas: 'X-M / X-13', pin: '1234', terdaftar: true });
+    const kirim2 = await api.kirimAntre();
+    const isiAkhir = terkirim[terkirim.length - 1] ?? {};
+    ok('sesudah masuk: catatan itu terkirim', kirim2.terkirim === 1 && api.jumlahAntre() === 0,
+      JSON.stringify(kirim2));
+    ok('sesudah masuk: nama & PIN ditempelkan ke catatan', isiAkhir.nama === 'ahmad' && isiAkhir.pin === '1234',
+      JSON.stringify({ nama: isiAkhir.nama, pin: isiAkhir.pin }));
+    ok('sesudah masuk: penanda butuhAkun tidak ikut terkirim', !('butuhAkun' in isiAkhir));
+    ok('sesudah masuk: isi hasil tetap utuh (nilai 64, rincian per bab)',
+      isiAkhir.nilai === 64 && isiAkhir.aksi === 'jalur' && isiAkhir.perBab?.['x-wahyu']?.[0] === 9);
+
+    globalThis.fetch = simpan;
+    globalThis.localStorage = simpanLs;
+  }
+
   const sumberApi = baca('src/core/nilai-api.js');
   ok('nilai-api: kirimJalur mengirim aksi jalur (bukan aksi nilai)',
     /aksi: 'jalur'/.test(sumberApi));

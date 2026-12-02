@@ -65,6 +65,11 @@ class Lembar {
         return keluar;
       },
       setValues(nilai) {
+        // Kalau penulisan gagal, Google membuang SELURUH penulisan, bukan
+        // sebagian. Ditiru di sini supaya bug yang membuat baris judul dan
+        // baris murid bergeser satu kolom TIDAK lolos sebagai "hijau".
+        const salah = nilai.length > nr || nilai.some((row) => row.length > nc);
+        if (salah) throw new Error('The number of rows/columns in the data does not match the range.');
         lembar._pastikan(r - 1 + nilai.length, c - 1 + (nilai[0]?.length ?? 0));
         nilai.forEach((row, i) => row.forEach((v, j) => {
           lembar._pastikan(r + i, c + j);
@@ -247,6 +252,46 @@ ok('rekap kosong: baris murid tetap ditulis walau semua sel kosong',
   !!rekapKosong && rekapKosong.baris.length === 2 && rekapKosong.baris[1][0] === 'baru');
 ok('rekap kosong: nilai bab belum ada, kolom jalur tetap disiapkan',
   rekapKosong.baris[0].includes('Remedial (dari 50)'));
+
+/* ---- 7. kasus tepi: murid LAMA (tanpa nilai) + murid BARU yang remedial.
+
+   Ini meniru spreadsheet yang sudah dipakai sejak lama, lalu satu murid baru
+   menempuh remedial. `rekapSemua` menulis ulang seluruh lembar dari sel A1,
+   jadi rentangnya harus memakai jumlah kolom JUDUL — bukan lebar baris murid
+   pertama. Kalau tertukar, judul kolom bergeser satu kolom ke kanan dan
+   remedial murid baru jatuh ke kolom "Pengayaan". Yang paling berbahaya:
+   bug itu tidak memunculkan galat apa pun di layar murid. */
+buku = new Buku();
+kirim({ aksi: 'daftar', nama: 'lama', kelas: 'X-A / X-1', pin: '1111' });     // belum ada nilai
+kirim({ aksi: 'daftar', nama: 'baru', kelas: 'X-A / X-1', pin: '2222' });
+// Murid lama punya nilai bab lebih dulu, supaya kolom bab ikut terbentuk.
+kirim({ aksi: 'nilai', nama: 'lama', pin: '1111', bab: 'x-wahyu', judul: 'Bab I', nilai: 90, benar: 27, jumlah: 30 });
+const remBaru = kirim({ aksi: 'jalur', nama: 'baru', pin: '2222', jalur: 'remedial', nilai: 64, benar: 32, jumlah: 50 });
+ok('rekap campuran: remedial murid baru diterima', remBaru.ok === true, JSON.stringify(remBaru));
+
+let rekapCampur;
+try { rekapCampur = buku.getSheetByName('Rekap Nilai'); }
+catch (e) { rekapCampur = null; }
+ok('rekap campuran: lembar rekap ada', !!rekapCampur);
+if (rekapCampur) {
+  const judul2 = rekapCampur.baris[0];
+  ok('rekap campuran: judul tepat di kolom A,B', judul2[0] === 'Nama' && judul2[1] === 'Kelas',
+    'dapat: ' + judul2.slice(0, 3).join(' | '));
+  ok('rekap campuran: jumlah kolom judul = jumlah kolom baris murid',
+    rekapCampur.baris.every((r) => r.length === judul2.length),
+    'judul ' + judul2.length + ' vs ' + rekapCampur.baris.map((r) => r.length).join(','));
+
+  const iRem = judul2.indexOf('Remedial (dari 50)');
+  const iPeng = judul2.indexOf('Pengayaan (dari 50)');
+  const bBaru = rekapCampur.baris.find((r) => r[0] === 'baru');
+  const bLama = rekapCampur.baris.find((r) => r[0] === 'lama');
+  ok('rekap campuran: remedial murid baru masuk kolom REMEDIAL, bukan pengayaan',
+    bBaru && bBaru[iRem] === 64 && bBaru[iPeng] === '',
+    'dapat: remedial=' + (bBaru ? bBaru[iRem] : '?') + ' pengayaan=' + (bBaru ? bBaru[iPeng] : '?'));
+  ok('rekap campuran: murid lama tidak terhapus dan nilainya tetap',
+    bLama && bLama[2] === 90, bLama ? String(bLama[2]) : 'baris hilang');
+  ok('rekap campuran: kedua murid tetap punya satu baris', rekapCampur.baris.length === 3);
+}
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

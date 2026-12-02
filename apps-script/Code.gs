@@ -337,8 +337,21 @@ function rekapSemua() {
 
   // Tulis ulang dari kiri atas. Lembar ini murni hasil hitungan, jadi aman
   // dikosongkan setiap kali; tidak ada yang diketik manual di sini.
+  //
+  // Rentangnya memakai lebar JUDUL, bukan lebar `baris[1]`. Baris murid tanpa
+  // nilai bisa lebih pendek dari judul, dan setValues membuang SELURUH
+  // penulisan kalau bentuknya tidak muat di rentang. Dulu hal itu bisa membuat
+  // judul kolom bergeser satu kolom dan nilai remedial jatuh ke kolom pengayaan
+  // — tanpa satu pun galat yang terlihat oleh murid.
   s.clear();
-  s.getRange(1, 1, baris.length, judulKolom.length).setValues(baris);
+  var lebar = 0;
+  for (var i2 = 0; i2 < baris.length; i2++) lebar = Math.max(lebar, baris[i2].length);
+  var isiRekap = baris.map(function (r) {
+    var salinan = r.slice();
+    while (salinan.length < lebar) salinan.push('');
+    return salinan;
+  });
+  s.getRange(1, 1, isiRekap.length, lebar).setValues(isiRekap);
   s.getRange(1, 1, 1, judulKolom.length).setFontWeight('bold').setBackground('#e8efe4');
   s.setFrozenRows(1);
   s.setFrozenColumns(2);
