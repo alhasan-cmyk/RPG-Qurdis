@@ -22,6 +22,16 @@ const ROW_GAP = 6;
 const AVATAR = 32;       // portraits are 96px, so this is an exact 1/3
 const MAX_LEN = 160;
 
+/**
+ * Elemen DOM aktif, atau null kalau tidak ada.
+ *
+ * `document.activeElement` bernilai null di Node (uji) dan bisa null di
+ * peramban saat fokus berpindah antar-dokumen. Dibungkus supaya perbandingan
+ * biasa seperti `activeElement !== input` tidak diam-diam selalu bernilai benar
+ * dan merebut fokus terus-menerus.
+ */
+function elemenAktif() { return (typeof document !== 'undefined' ? document.activeElement : null) ?? null; }
+
 export class ChatUI {
   constructor(chat) {
     this.chat = chat;
@@ -91,7 +101,13 @@ export class ChatUI {
     return el;
   }
 
-  toggle() { (this.open ? this.close : this.openPanel).call(this); }
+  toggle() {
+    // Selagi formulir masuk terbuka, klik gelembung tidak menutup apa pun:
+    // dulu satu klik tak sengaja menghapus nama dan PIN yang sedang diketik.
+    if (!this.open) { this.openPanel(); return; }
+    if (this.masuk) return;
+    this.close();
+  }
 
   openPanel() {
     this.open = true;
@@ -102,7 +118,12 @@ export class ChatUI {
     if (this.chat.alasan === ALASAN.belumMasuk && !this.masuk) this.bukaMasuk();
     const el = this.ensureInput();
     el.value = '';
-    setTimeout(() => el.focus(), 0);
+    // Jangan rebut fokus dari formulir. Dulu baris ini selalu memfokuskan
+    // kotak PESAN sesudah `bukaMasuk()` memfokuskan bidang NAMA, jadi murid
+    // mengetik nama sementara hurufnya masuk ke kotak pesan yang terkunci —
+    // terlihat seperti "tidak bisa mengetik". Di ponsel lebih parah: papan
+    // ketik tidak muncul karena kotak yang difokuskan tidak terlihat.
+    if (!this.masuk) setTimeout(() => el.focus(), 0);
   }
 
   close() {
@@ -192,9 +213,13 @@ export class ChatUI {
     const el = this.ensureInput();
     const value = el.value.trim();
     if (!value) return;
+    // Belum bisa mengirim: JANGAN hapus ketikannya. Dulu teksnya dibuang lebih
+    // dulu, lalu tidak ada yang terjadi — murid kehilangan kalimat yang sudah
+    // susah payah diketik dan tidak tahu sebabnya.
+    if (this.chat.alasan) { this.say(this.petunjukTerkunci()); return; }
     el.value = '';
     const err = await this.chat.send(value);
-    if (err) this.say(err);
+    if (err) { el.value = value; this.say(err); }
   }
 
   say(msg) { this.notice = msg; this.noticeT = 3; }
@@ -203,8 +228,8 @@ export class ChatUI {
     if (this.noticeT > 0 && (this.noticeT -= dt) <= 0) this.notice = '';
     // Jangan rebut fokus dari formulir masuk: kalau `this.masuk` terbuka, yang
     // harus memegang kursor adalah bidang nama/PIN, bukan kotak pesan.
-    if (this.open && !this.masuk && this.input && document.activeElement !== this.input) this.input.focus();
-    if (this.masuk && this.masukan && document.activeElement !== this.masukan) this.masukan.focus();
+    if (this.open && !this.masuk && this.input && elemenAktif() !== this.input) this.input.focus();
+    if (this.masuk && this.masukan && elemenAktif() !== this.masukan) this.masukan.focus();
   }
 
   // -- hit testing ---------------------------------------------------------
@@ -267,6 +292,7 @@ export class ChatUI {
   click(mx, my) {
     const b = this.buttonRect();
     if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) { this.toggle(); return true; }
+
     if (!this.open) return false;
     const p = this.panelRect();
 
@@ -427,10 +453,15 @@ export class ChatUI {
     ctx.strokeRect(p.x + 12.5, iy + 0.5, iw - 1, inputH - 1);
 
     // `tanpaakun` berarti belum masuk ATAU akun belum dipastikan. Keduanya
-    // sama-sama tidak bisa menulis, tetapi kalimatnya berbeda.
-    const bisaTulis = !this.chat.alasan;
-    const typed = bisaTulis ? (this.input?.value ?? '') : '';
-    const caret = bisaTulis && Math.floor(performance.now() / 500) % 2 ? '|' : '';
+    // sama-sama belum bisa MENGIRIM, tetapi kalimatnya berbeda.
+    //
+    // Yang diketik TETAP ditampilkan walau belum bisa mengirim. Dulu isinya
+    // disembunyikan (`typed = bisaTulis ? ... : ''`), sehingga murid melihat
+    // hurufnya tidak muncul sama sekali dan menyimpulkan obrolannya rusak.
+    // Lebih baik hurufnya tampil, dan Enter menjelaskan apa yang kurang.
+    const bisaKirim = !this.chat.alasan;
+    const typed = this.input?.value ?? '';
+    const caret = Math.floor(performance.now() / 500) % 2 ? '|' : '';
     const fieldW = iw - 16 - countW;
     ctx.save();
     ctx.beginPath();
@@ -443,28 +474,28 @@ export class ChatUI {
     const over = Math.max(0, ctx.measureText(shown).width - fieldW + 4);
     // Tanpa akun, kolomnya tetap digambar (supaya panel tidak berubah bentuk)
     // tetapi diisi alasannya, bukan pura-pura bisa diketik.
-    const kosong = bisaTulis ? 'Ketik pesan...'
+    const kosong = bisaKirim ? 'Ketik pesan...'
       : this.chat.alasan === ALASAN.belumMasuk ? 'Masuk dulu untuk menulis'
-        : 'Belum bisa menulis';
+        : 'Belum bisa mengirim';
     text(ctx, typed ? shown : kosong, p.x + 20 - over, iy + 6,
       { font: UI.fontBig, color: typed ? UI.outline : '#a89878' });
     ctx.restore();
     // Penghitung hanya berguna saat benar-benar menulis. Dulu ia selalu tampil,
     // dan di panel sempit "0/160" menabrak tulisan "Masuk dulu untuk menulis".
-    if (bisaTulis) {
+    if (bisaKirim) {
       text(ctx, `${typed.length}/${MAX_LEN}`, p.x + p.w - 20, iy + 9,
         { font: UI.font, align: 'right', color: typed.length >= MAX_LEN ? '#b8432e' : '#a89878' });
     }
 
     // Batas 30 baris ditulis di sini, bukan disembunyikan: murid berhak tahu
     // bahwa pesan lama memang hilang, bukan gagal tersimpan.
-    const hint = bisaTulis
+    const hint = bisaKirim
       ? `Enter kirim · Esc tutup · ${BATAS_BARIS} baris terakhir`
       : this.petunjukTerkunci();
     // Dipotong dengan "…" kalau masih panjang: satu baris saja di sini, karena
     // baris kedua akan menabrak tepi bawah panel.
     text(ctx, fit(ctx, hint, p.w - 24, UI.font), p.x + p.w / 2, iy + inputH + 4,
-      { font: UI.font, align: 'center', color: bisaTulis ? '#7a6647' : '#b8432e' });
+      { font: UI.font, align: 'center', color: bisaKirim ? '#7a6647' : '#b8432e' });
   }
 
   /** Wrap every message once per draw; the list is short enough for that. */
