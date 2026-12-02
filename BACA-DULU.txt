@@ -263,6 +263,21 @@ YANG PERLU DIKETAHUI
     dulu panel menolak menulis padahal permainan jalan normal.
     Akun yang terdaftar tetapi belum ditandai "terdaftar" di peramban dicoba
     didaftarkan ulang sekali secara otomatis, tanpa murid melakukan apa pun.
+    PENGUMUMAN OTOMATIS. Begitu seorang murid LULUS ujian bab atau LULUS
+    remedial/pengayaan, satu baris masuk ke obrolan KELAS MURID ITU SAJA.
+    Penulisnya "Pengumuman" (bukan murid, bukan guru), dengan pita merah dan
+    label sendiri sehingga tidak mungkin tertukar dengan pesan teman sekelas.
+    Yang BELUM lulus tidak pernah diumumkan namanya: nilainya tetap tercatat di
+    tab `Remedial` untuk guru, tetapi kelas tidak diberi tahu. Alasannya
+    sederhana — kegagalan remedial adalah hal yang paling tidak pantas dibuka
+    di depan kelas, dan murid yang belum lulus justru sedang butuh semangat.
+    Untuk itu ada penyemangat: menu "Lembah Ilmu" di spreadsheet punya tiga
+    baris "Kirim penyemangat ke kelas X / XI / XII". Kalimatnya tidak menyebut
+    nama dan tidak menyebut nilai, jadi tidak ada yang tersindir.
+    Murid tidak bisa menyamar sebagai "Pengumuman": server menolak setiap pesan
+    murid dengan nama itu, termasuk beda huruf besar/kecil.
+    Pengumuman ikut aturan 30 baris, jadi kabar lama hilang sendiri. Yang
+    permanen tetap di lembar `Rekap Nilai`.
     Kalimatnya dibedakan menurut sebabnya: belum masuk, akun belum tercatat,
     Apps Script belum dipasang, atau kelas belum tercatat (X/XI/XII). Dulu
     keempatnya berbunyi "masuk dulu", sehingga murid disuruh mencari masalah
@@ -432,6 +447,12 @@ kalau jsdom belum terpasang.
                                      # enam keadaan: tidak ada tulisan keluar
                                      # panel atau bertumpuk, kalimat alasan dan
                                      # formulir masuk tergambar utuh
+  node tools/uji-pengumuman.mjs      # PENGUMUMAN otomatis di obrolan: lulus
+                                     # bab/remedial/pengayaan masuk ke kelas
+                                     # murid itu saja, yang belum lulus TIDAK
+                                     # diumumkan, murid tidak bisa menyamar
+                                     # sebagai "Pengumuman", dan kegagalan
+                                     # mengumumkan tidak membatalkan nilai
   node tools/uji-obrolan-ketik.mjs   # MENGETIK di panel obrolan: formulir
                                      # langsung terbuka dengan kursor di NAMA,
                                      # huruf benar-benar masuk, ketikan tetap

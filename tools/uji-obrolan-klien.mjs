@@ -194,5 +194,79 @@ murid({ nama: 'ahmad', kelas: 'X-M / X-13', pin: '1234', terdaftar: true });
 c = chatBaru();
 ok('spasi saja: tidak dikirim', (await c.send('    ')) === null);
 
+/* ---- 10. pengumuman sistem dikenali di sisi peramban
+ *
+ * Guru meminta kabar kelulusan muncul di chat dan "tulisan yang bicara adalah
+ * system". Server sudah menulisnya; di sini yang dijaga adalah peramban TIDAK
+ * menyamarkannya sebagai pesan murid biasa. Kalau `sistem` lupa ditandai, baris
+ * pengumuman tetap tampil — tetapi memakai potret pemain dan warna nama murid,
+ * sehingga kabar dari sekolah terlihat seperti ditulis seorang teman.
+ */
+gudang.clear();
+murid({ nama: 'ahmad', kelas: 'X-M / X-13', pin: '1234', terdaftar: true });
+panggilan = [];
+server = (isi) => {
+  if (isi.aksi === 'obrolan') {
+    return { ok: true, kelas: 'X', terakhir: 3, pesan: [
+      { no: 1, nama: 'siti', avatar: 'player_f2', pesan: 'halo semua', jam: '' },
+      { no: 2, nama: 'Pengumuman', avatar: 'pengumuman',
+        pesan: 'ahmad baru saja menuntaskan Bab I dengan nilai 97.', jam: '' },
+      { no: 3, nama: 'Pengumuman', avatar: '', pesan: 'Selamat ya!', jam: '' },
+    ] };
+  }
+  return { ok: false, error: 'tak terduga' };
+};
+c = chatBaru();
+// JANGAN `await c.loop()`: ia berputar terus selama server menjawab `ok`, dan
+// uji akan menggantung. Dibiarkan berjalan di latar, lalu dihentikan setelah
+// pesannya masuk.
+c.start();
+await new Promise((r) => setTimeout(r, 80));
+c.stop();
+
+ok('sistem: pengumuman dikenali dari avatar', c.messages[1]?.sistem === true);
+ok('sistem: pengumuman dikenali dari NAMA walau avatar kosong',
+  c.messages[2]?.sistem === true, JSON.stringify(c.messages[2]?.avatar));
+ok('sistem: pesan murid TIDAK ikut ditandai', c.messages[0]?.sistem === false,
+  String(c.messages[0]?.sistem));
+ok('sistem: ketiga baris tetap masuk semua', c.messages.length === 3);
+ok('sistem: pengumuman ikut dihitung belum dibaca', c.unread >= 2, String(c.unread));
+
+// Gambar: pengumuman harus MEMBERI LABEL "Pengumuman" dan TIDAK memakai potret
+// pemain sebagai gantinya (dulu potret cadangan selalu dipakai, jadi kabar dari
+// sekolah tampak seperti ditulis murid).
+const tulisan = [];
+const ctx = {
+  fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, font: '16px monospace',
+  textAlign: 'left', textBaseline: 'alphabetic',
+  canvas: { width: 844, height: 390 },
+  measureText(s) { return { width: String(s).length * 8 }; },
+  fillText(s) { tulisan.push(String(s)); },
+  fillRect() {}, strokeRect() {}, clearRect() {}, save() {}, restore() {},
+  beginPath() {}, rect() {}, clip() {}, drawImage(...a) { tulisan.push('IMG:' + a[0]); },
+  translate() {}, scale() {}, rotate() {}, stroke() {}, fill() {}, moveTo() {},
+  lineTo() {}, arc() {}, closePath() {},
+};
+const { view } = await import(join(ROOT, 'src/render/renderer.js'));
+const { ChatUI } = await import(join(ROOT, 'src/ui/chat-ui.js'));
+// Panel menggambar ikon dan potret lewat `assets`; di Node tidak ada gambar
+// asli, jadi manifest dan penyimpanan gambarnya diisi tiruan secukupnya.
+const { assets } = await import(join(ROOT, 'src/render/assets.js'));
+assets.manifest = assets.manifest ?? {};
+assets.manifest.sprites = new Proxy(assets.manifest.sprites ?? {}, {
+  get: (t, k) => (k in t ? t[k] : { frame: [32, 32], cols: 3 }),
+});
+assets.images.set('ui_chat_icons', { width: 32, height: 32 });
+view.w = 844; view.h = 390;
+const ui = new ChatUI(c);
+ui.open = true;
+ui.draw(ctx);
+ok('gambar: label "Pengumuman" muncul di panel',
+  tulisan.filter((t) => t === 'Pengumuman').length >= 2,
+  String(tulisan.filter((t) => t === 'Pengumuman').length));
+ok('gambar: baris pengumuman TIDAK memakai potret pemain',
+  !tulisan.includes('IMG:portrait_player_m'),
+  String(tulisan.filter((t) => String(t).startsWith('IMG:')).length) + ' gambar');
+
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

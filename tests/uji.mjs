@@ -10,6 +10,20 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const baca = (p) => readFileSync(join(ROOT, p), 'utf8');
 
+/**
+ * Isi satu fungsi dari berkas .gs, dari `function nama(` sampai penutup `}` di
+ * kolom 1. Dipakai supaya uji tentang "apa yang dilakukan fungsi ini" tidak
+ * bergantung pada jarak karakter — jendela `[\s\S]{0,400}` yang dulu dipakai
+ * gagal hanya karena komentar bertambah panjang, dan bisa lolos karena nama
+ * fungsi muncul di komentar.
+ */
+function baduFungsi(teks, nama) {
+  const mulai = teks.indexOf(`function ${nama}(`);
+  if (mulai === -1) return '';
+  const akhir = teks.indexOf('\n}', mulai);
+  return akhir === -1 ? teks.slice(mulai) : teks.slice(mulai, akhir + 2);
+}
+
 let lulus = 0, gagal = 0;
 const ok = (nama, syarat, info = '') => {
   if (syarat) { lulus++; }
@@ -1408,7 +1422,10 @@ for (const k of ['X', 'XI', 'XII']) {
   ok('obrolan: berkas ada', ob.length > 1500);
   ok('obrolan: batas 30 baris', /BARIS_OBROLAN = 30/.test(ob));
   ok('obrolan: baris tertua dihapus, bukan yang terbaru', /deleteRow\(milik\[k\]\)/.test(ob));
-  ok('obrolan: setiap pesan memeriksa PIN', /function obrolanTulis[\s\S]{0,400}cekPin\(/.test(ob));
+  // Jendela 400 karakter itu rapuh: cukup satu komentar panjang dan uji ini
+  // gagal walau PIN tetap diperiksa, atau — lebih buruk — lolos karena `cekPin(`
+  // muncul di komentar. Sekarang yang diperiksa adalah BADAN fungsinya sendiri.
+  ok('obrolan: setiap pesan memeriksa PIN', baduFungsi(ob, 'obrolanTulis').includes('cekPin(nama'));
   ok('obrolan: ruang diambil dari kelas di tab Akun', /function kelasRuang/.test(ob));
   ok('obrolan: doPost meneruskan aksi obrolan', /aksi === 'obrolanTulis'/.test(gs));
   ok('obrolan: tanpa Obrolan.gs, doPost menjawab dengan jelas (tidak melempar)',

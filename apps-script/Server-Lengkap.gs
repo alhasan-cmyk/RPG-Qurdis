@@ -20,9 +20,9 @@
  *      "belum dipasang".
  *
  * CARA MEMASTIKAN TIDAK ADA YANG TERPOTONG
- *   Berkas ini 647 baris. Setelah menempel, tekan Ctrl+End di editor: kursor
+ *   Berkas ini 822 baris. Setelah menempel, tekan Ctrl+End di editor: kursor
  *   harus berhenti di fungsi TERAKHIR bernama obrolanGuru. Lalu Ctrl+F dan
- *   cari obrolanAmbil — kalau tidak ketemu, bagian obrolan tidak ikut
+ *   cari catatSistem — kalau tidak ketemu, bagian obrolan tidak ikut
  *   tersimpan, dan panel obrolan akan tetap berkata "belum dipasang"
  *   walaupun nilai dan rekap sudah jalan normal.
  *
@@ -203,6 +203,11 @@ function tulisNilai(isi) {
   // Rekap disegarkan otomatis. Dibungkus try: rekap yang gagal tidak boleh
   // membuat nilai yang sudah tersimpan dilaporkan gagal ke murid.
   try { rekapSemua(); } catch (err) {}
+  // Kabar baik ke ruang chat kelasnya sendiri. Hanya untuk nilai yang benar-benar
+  // LULUS — nilai di bawah batas sudah ditolak lebih atas — dan hanya untuk bab,
+  // bukan remedial (itu urusan `tulisJalur`). Kegagalan mengumumkan tidak boleh
+  // menggagalkan nilai yang sudah tercatat, jadi dibungkus try.
+  try { umumkanLulus(nama, akun.kelas, 'bab', String(isi.judul || ''), nilai); } catch (err) {}
   return { ok: true, nilai: nilai, keterangan: ket };
 }
 
@@ -263,7 +268,74 @@ function tulisJalur(isi) {
   s.appendRow([nama, akun.kelas, jalur, nilai, benar, jumlah,
     lulus ? 'LULUS' : 'belum lulus', rincianTeks(isi.perBab), now()]);
   try { rekapSemua(); } catch (err) {}
+  // Hanya yang LULUS yang diumumkan. Yang belum lulus tetap tercatat di tab
+  // `Remedial` (guru perlu tahu), tetapi TIDAK disiarkan ke teman sekelas:
+  // kegagalan remedial adalah hal yang paling tidak pantas dibuka di depan
+  // kelas, dan murid yang belum lulus justru sedang butuh semangat, bukan
+  // papan pengumuman.
+  if (lulus) { try { umumkanLulus(nama, akun.kelas, jalur, '', nilai); } catch (err) {} }
   return { ok: true, jalur: jalur, nilai: nilai, lulus: lulus };
+}
+
+/**
+ * Susun dan kirim kabar kelulusan ke ruang chat kelas murid itu sendiri.
+ *
+ * ATURAN YANG DIPEGANG DI SINI
+ *   1. Hanya ke KELAS MURID ITU. Murid kelas X tidak perlu — dan tidak berhak —
+ *      menerima kabar tentang murid kelas XII.
+ *   2. Yang bicara SISTEM, bukan guru dan bukan murid lain. Nama penulisnya
+ *      `NAMA_SISTEM` di Obrolan.gs, dan murid tidak bisa memakainya.
+ *   3. Hanya kabar BAIK yang disiarkan. Pemanggil (`tulisNilai`, `tulisJalur`)
+ *      sudah menyaring: nilai bab di bawah 80 tidak pernah sampai ke sini, dan
+ *      remedial hanya diumumkan kalau lulus.
+ *
+ * KENAPA ADA TEKS PENYEMANGAT
+ *   Guru memintanya. Murid yang belum lulus tidak diumumkan namanya, tetapi
+ *   kelasnya tetap punya kesempatan mendapat satu kalimat penyemangat. Tanpa
+ *   ini, chat hanya pernah berisi kabar baik, dan murid yang berjuang merasa
+ *   satu-satunya yang tertinggal.
+ */
+function umumkanLulus(nama, kelasPanjang, jenis, judul, nilai) {
+  var kelas = kelasRuang(kelasPanjang);
+  if (!kelas) return { ok: false, error: 'Kelas tidak jelas.' };
+
+  var angka = Number(nilai) || 0;
+  var pelaku = String(nama || '').trim();
+  var pesan;
+
+  if (jenis === 'bab') {
+    var judulBersih = String(judul || '').trim() || 'satu bab';
+    pesan = pelaku + ' baru saja menuntaskan ' + judulBersih
+      + ' dengan nilai ' + angka + '. Barakallahu fiik!';
+  } else if (jenis === 'remedial') {
+    pesan = pelaku + ' sudah menuntaskan REMEDIAL dengan nilai ' + angka
+      + '. Alhamdulillah, terus ya!';
+  } else {
+    pesan = pelaku + ' sudah menuntaskan PENGAYAAN dengan nilai ' + angka
+      + '. Masya Allah, hebat!';
+  }
+
+  return catatSistem(kelas, pesan);
+}
+
+/**
+ * Satu kalimat penyemangat untuk murid yang BELUM lulus.
+ *
+ * Sengaja TIDAK menyebut nama dan TIDAK menyebut nilai. Kalimat ini ditujukan
+ * ke kelas, bukan ke orangnya: yang butuh semangat boleh mengambilnya, dan yang
+ * sudah lulus tidak perlu tahu siapa yang tertinggal.
+ *
+ * Belum dipanggil otomatis di mana pun. Guru memintanya "kalau tidak lulus
+ * pengumumannya bagaimana" — jadi disiapkan sebagai perintah:
+ * `umumkanSemangat('X')` dari editor Apps Script, atau tombol di menu
+ * "Lembah Ilmu" untuk satu tingkat sekaligus.
+ */
+function umumkanSemangat(kelasPanjang) {
+  var kelas = kelasRuang(kelasPanjang);
+  if (!kelas) return { ok: false, error: 'Kelas tidak jelas.' };
+  var pesan = 'Yang masih berjuang, jangan menyerah. Ulangi pelan-pelan — '
+    + 'setiap kali mencoba, kamu sedang belajar. Semangat!';
+  return catatSistem(kelas, pesan);
 }
 
 /** { 'x-wahyu': [9,10] } -> "x-wahyu 9/10 · x-nuzul 8/10". */
@@ -440,8 +512,30 @@ function onOpen() {
     .createMenu('Lembah Ilmu')
     .addItem('Segarkan Rekap', 'menuRekap')
     .addItem('Pasang judul kolom Remedial', 'siapkanRemedial')
+    .addItem('Kirim penyemangat ke kelas X', 'menuSemangatX')
+    .addItem('Kirim penyemangat ke kelas XI', 'menuSemangatXI')
+    .addItem('Kirim penyemangat ke kelas XII', 'menuSemangatXII')
     .addToUi();
 }
+
+/* Menu penyemangat.
+ *
+ * Satu tingkat per baris, bukan satu jendela isian: menu Apps Script tidak
+ * nyaman dipakai mengetik, dan guru hanya perlu tiga pilihan yang selalu sama.
+ * Hasilnya ditampilkan lewat toast supaya jelas apakah pengumumannya terkirim.
+ */
+function kirimSemangat(kelas) {
+  var r;
+  try { r = umumkanSemangat(kelas); } catch (err) { r = { ok: false, error: String(err) }; }
+  var pesan = r.ok
+    ? 'Penyemangat terkirim ke ruang kelas ' + kelas + '.'
+    : 'Gagal mengirim: ' + (r.error || 'sebab tidak diketahui');
+  SpreadsheetApp.getActiveSpreadsheet().toast(pesan, 'Lembah Ilmu', 5);
+}
+
+function menuSemangatX() { kirimSemangat('X'); }
+function menuSemangatXI() { kirimSemangat('XI'); }
+function menuSemangatXII() { kirimSemangat('XII'); }
 
 function menuRekap() {
   var n = rekapSemua();
@@ -465,6 +559,15 @@ var PANJANG_PESAN = 160;           // sama dengan MAX_LEN di src/ui/chat-ui.js
 var JEDA_PESAN_MS = 1200;          // satu murid tidak bisa membanjiri ruang
 var BATAS_TAHAN_MS = 9000;         // lama `obrolanAmbil` menunggu pesan baru
 var JEDA_PANTAU_MS = 200;          // jarak antar-pemeriksaan saat menunggu
+
+// Nama penulis untuk pesan yang BUKAN dari murid: pengumuman kelulusan.
+//
+// Ditulis sebagai konstanta karena dua tempat harus setuju: `catatSistem` yang
+// menulisnya, dan `obrolanTulis` yang HARUS menolak nama ini. Tanpa penjagaan
+// itu, murid bisa mendaftar dengan nama "Pengumuman" lalu menulis kabar palsu
+// atas nama sekolah — dan teman-temannya tidak punya cara membedakannya.
+var NAMA_SISTEM = 'Pengumuman';
+var AVATAR_SISTEM = 'pengumuman';
 
 // Kolom `Ms` adalah waktu epoch (Date.now()) dan HANYA dipakai untuk pembatas
 // jeda. Jam yang bisa dibaca manusia ada di `Waktu`, tetapi membandingkannya
@@ -551,6 +654,48 @@ function bacaObrolan(s, kelas) {
   return keluar;
 }
 
+/* -------------------------------------------------------------- penulis sistem */
+
+/**
+ * Tulis satu baris obrolan ATAS NAMA SISTEM (pengumuman), bukan atas nama murid.
+ *
+ * Kenapa fungsi terpisah, bukan memakai `obrolanTulis`
+ *   `obrolanTulis` memeriksa PIN dengan `cekPin`, karena ia melayani permintaan
+ *   dari peramban dan tidak boleh percaya apa pun yang dikirim. Pengumuman
+ *   datang dari server sendiri (sesudah nilai tersimpan), jadi tidak ada PIN
+ *   yang bisa diperiksa — memanggil `obrolanTulis` akan selalu dijawab
+ *   "Nama/PIN kosong" dan pengumumannya tidak pernah muncul.
+ *
+ * Kenapa TIDAK boleh dipanggil dari peramban
+ *   Fungsi ini tidak diperiksa PIN-nya. `doPost` sengaja tidak meneruskannya,
+ *   dan tidak boleh pernah meneruskannya: siapa pun yang bisa memanggilnya
+ *   bisa menulis apa saja atas nama sekolah.
+ *
+ * `kelas` sudah berupa ruang ('X', 'XI', 'XII'), bukan kelas panjang dari tab
+ * `Akun`. Pemanggil yang memotongnya lewat `kelasRuang`, karena hanya di sana
+ * bentuk "X-M / X-13" diketahui.
+ *
+ * Dipanggil dari Code.gs: `tulisNilai` (lulus bab) dan `tulisJalur` (lulus
+ * remedial/pengayaan). Kegagalan menulis pengumuman TIDAK BOLEH membatalkan
+ * nilai yang sudah tersimpan, jadi pemanggilnya membungkus dengan try.
+ */
+function catatSistem(kelas, pesan) {
+  var ruang = String(kelas || '');
+  if (!ruang) return { ok: false, error: 'Ruang kosong.' };
+
+  var teks = rapikanPesan(pesan);
+  if (!teks) return { ok: false, error: 'Pesan kosong.' };
+  if (teks.length > PANJANG_PESAN) teks = teks.slice(0, PANJANG_PESAN - 1) + '…';
+
+  var s = lembar(TAB_OBROLAN, KOLOM_OBROLAN);
+  var baris = bacaObrolan(s, ruang);
+  var no = nomorTerakhir(baris) + 1;
+  s.appendRow([ruang, now(), NAMA_SISTEM, AVATAR_SISTEM, teks, no, Date.now()]);
+
+  pangkasObrolan(s, ruang);
+  return { ok: true, no: no, kelas: ruang };
+}
+
 /* ------------------------------------------------------------------ tulis */
 
 /**
@@ -561,7 +706,16 @@ function bacaObrolan(s, kelas) {
  * SIAPA penulisnya atau DI RUANG MANA ia menulis.
  */
 function obrolanTulis(isi) {
-  var akun = cekPin(String(isi.nama || '').trim(), String(isi.pin || '').trim());
+  var nama = String(isi.nama || '').trim();
+
+  // Nama penulis sistem tidak boleh dipakai murid. Tanpa ini, murid yang
+  // mendaftar dengan nama "Pengumuman" bisa menulis kabar kelulusan palsu dan
+  // teman-temannya tidak punya cara membedakannya dari pengumuman sungguhan.
+  if (samaPersis(nama.toLowerCase(), NAMA_SISTEM.toLowerCase())) {
+    return { ok: false, error: 'Nama itu dipakai untuk pengumuman sekolah. Pakai namamu sendiri.' };
+  }
+
+  var akun = cekPin(nama, String(isi.pin || '').trim());
   if (!akun.ok) return akun;
 
   var kelas = kelasRuang(akun.kelas);

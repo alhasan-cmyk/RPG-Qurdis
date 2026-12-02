@@ -45,6 +45,30 @@ export const ALASAN = {
   bedaKelas: 'kelas-kosong',        // kelas tidak tercatat, ruang tidak bisa ditentukan
 };
 
+/**
+ * Nama penulis untuk pesan yang datang dari SISTEM, bukan dari murid.
+ *
+ * Harus sama persis dengan `NAMA_SISTEM` di `apps-script/Obrolan.gs`. Nilai ini
+ * hanya dipakai untuk MEMBERI TANDA di layar (warna dan label "Pengumuman"),
+ * bukan untuk keamanan: yang mencegah murid memakai nama ini adalah server, yang
+ * menolak setiap pesan murid bernama "Pengumuman". Kalau keduanya berbeda,
+ * pengumuman tetap tampil sebagai pesan biasa — tidak rusak, hanya kurang jelas.
+ */
+export const NAMA_SISTEM = 'Pengumuman';
+
+/**
+ * Apakah satu baris obrolan berasal dari sistem.
+ *
+ * Dicek lewat avatar DAN nama, karena avatar sendiri bisa saja kosong pada baris
+ * lama yang ditulis sebelum pengumuman ada. `null`/undefined harus aman: baris
+ * seperti itu datang dari server lama.
+ */
+export function ituSistem(m) {
+  if (!m) return false;
+  return m.avatar === 'pengumuman' || String(m.nama ?? '').trim() === NAMA_SISTEM
+    || String(m.name ?? '').trim() === NAMA_SISTEM;
+}
+
 export class Chat {
   constructor({ name, avatar } = {}) {
     this.name = name ?? '';
@@ -181,7 +205,7 @@ export class Chat {
         if (Array.isArray(r.pesan) && r.pesan.length) {
           for (const m of r.pesan) {
             if (this.mine.has(m.no)) continue;    // pesan sendiri tidak dihitung belum dibaca
-            this.messages.push(m);
+            this.messages.push({ ...m, sistem: ituSistem(m) });
             this.unread++;
           }
           this.pangkas();
