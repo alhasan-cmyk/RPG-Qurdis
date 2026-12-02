@@ -299,6 +299,17 @@ YANG PERLU DIKETAHUI
   Deploy -> Manage deployments -> Edit -> Version: New version. Tanpa langkah
   itu URL /exec masih menjalankan kode lama, dan nilai murid akan gagal
   terkirim walau berkas Code.gs sudah benar.
+  Ciri paling gampang bahwa deploy belum dilakukan: tab `Remedial` dan
+  `Rekap Nilai` BELUM ADA di spreadsheet, padahal keduanya dibuat sendiri oleh
+  Code.gs begitu ada nilai/jalur pertama yang masuk.
+- NILAI TERTAHAN TIDAK HILANG. Kalau pengiriman gagal (jaringan sekolah putus,
+  atau Apps Script belum di-deploy ulang), nilai disimpan di peramban dan
+  dicoba lagi saat game dibuka atau saat Rekap Belajar dibuka. Yang DIBUANG
+  dari simpanan itu hanya penolakan resmi dari server: nilai bab di bawah 80%,
+  PIN salah, dan jalur yang tidak dikenal — ketiganya tidak akan pernah
+  diterima, jadi tidak diulang selamanya. Dulu SEMUA jawaban gagal dibuang,
+  termasuk "Aksi tidak dikenal" dari server versi lama, sehingga hasil remedial
+  murid hilang diam-diam sesudah layar mengatakan "ditahan".
 
 KODE DEBUG (HANYA UNTUK MENGUJI)
 
