@@ -353,7 +353,10 @@ export class IlmuUI {
       })).then((r) => {
         // Tiga keadaan, sama seperti ujian bab: terkirim, DITAHAN (jaringan),
         // dan gagal. Semuanya ditulis terus terang di layar.
-        u.terkirim = !r ? 'gagal' : (r.ok ? 'ok' : (r.antre || r.offline ? 'antre' : 'gagal'));
+        u.terkirim = !r ? 'gagal'
+          : r.ok ? 'ok'
+            : r.belumMasuk ? 'belummasuk'
+              : (r.antre || r.offline ? 'antre' : 'gagal');
       }).catch(() => { u.terkirim = 'gagal'; });
       if (hasil.lulus && JALUR_TASORO[u.jalur].diamond) {
         // Hadiah pengayaan memakai kait SENDIRI (`onJalurLulus`), bukan
@@ -403,7 +406,10 @@ export class IlmuUI {
         // Tiga keadaan yang harus dibedakan di layar: terkirim, DITAHAN di
         // peramban (jaringan/spreadsheet belum siap), dan gagal. Dulu semua
         // yang bukan `false` dianggap "ok" — layar lalu berbohong.
-        u.terkirim = !r ? 'gagal' : (r.ok ? 'ok' : (r.antre || r.offline ? 'antre' : 'gagal'));
+        u.terkirim = !r ? 'gagal'
+          : r.ok ? 'ok'
+            : r.belumMasuk ? 'belummasuk'
+              : (r.antre || r.offline ? 'antre' : 'gagal');
       }).catch(() => { u.terkirim = 'gagal'; });
     }
   }
@@ -860,6 +866,9 @@ export class IlmuUI {
       mengirim: 'Mengirim hasil ke spreadsheet guru...',
       ok: 'Hasil sudah terkirim ke spreadsheet guru.',
       antre: 'Hasil ditahan dan akan dikirim ke spreadsheet guru otomatis (jaringan/server belum siap).',
+      // Peramban belum punya nama+PIN. Hasilnya SUDAH tersimpan; yang kurang
+      // hanya namanya, dan itu diisi dengan masuk sekali.
+      belummasuk: 'Hasil ditahan. Masuk dengan nama + PIN supaya tercatat atas namamu — hasilnya tidak hilang.',
       gagal: 'Hasil gagal terkirim. Coba lagi dengan membuka Rekap Belajar.',
     }[u.terkirim];
     if (status) {

@@ -193,7 +193,12 @@ export function jumlahAntre() { return antre().length; }
  */
 export async function kirimNilai({ kitab, judul, benar, jumlah, nilai, kelas }) {
   const murid = muridAktif();
-  if (!murid) return { ok: false, error: 'Murid belum terdaftar di peramban ini.' };
+  // Nilai bab TIDAK disimpan tanpa nama, karena nilainya harus tercatat atas
+  // nama murid. Tetapi kalimatnya harus memberi tahu apa yang bisa dilakukan,
+  // bukan sekadar menyebut keadaan.
+  if (!murid) {
+    return { ok: false, belumMasuk: true, error: 'Masuk dulu (nama + PIN) supaya nilai bab ini tercatat atas namamu.' };
+  }
   if (!(Number(nilai) >= BATAS_LULUS)) {
     return { ok: false, ditolak: true, error: `Nilai ${nilai}% belum mencapai ${BATAS_LULUS}%.` };
   }
@@ -231,6 +236,39 @@ export async function kirimNilai({ kitab, judul, benar, jumlah, nilai, kelas }) 
 }
 
 /**
+ * Catatan hasil jalur yang belum bisa dikirim karena peramban belum punya
+ * nama+PIN. Bentuknya sama dengan isi permintaan biasa, hanya `nama` dan
+ * `pin` masih kosong.
+ *
+ * `butuhAkun: true` adalah penandanya. Tanpa penanda ini, `kirimAntre` akan
+ * mengirim catatan tanpa nama dan server menolaknya sebagai "Nama/PIN kosong"
+ * — yang menurut aturan di sana berarti penolakan tetap, sehingga catatannya
+ * dibuang. Murid akan melihat "ditahan" lalu kehilangan hasilnya.
+ */
+function catatanTanpaAkun({ jalur, judul, benar, jumlah, nilai, kelas, hari, perBab }) {
+  const rincian = {};
+  for (const [id, v] of Object.entries(perBab ?? {})) {
+    if (!v) continue;
+    rincian[id] = [Number(v.benar) || 0, Number(v.jumlah) || 0];
+  }
+  return {
+    aksi: 'jalur',
+    butuhAkun: true,
+    jalur,
+    nama: '',
+    pin: '',
+    kelas: kelas ?? '',
+    bab: jalur,
+    judul,
+    nilai: Number(nilai),
+    benar: Number(benar),
+    jumlah: Number(jumlah),
+    hari: hari ?? null,
+    perBab: rincian,
+  };
+}
+
+/**
  * Kirim hasil ujian REMEDIAL atau PENGAYAAN ke tab `Remedial`.
  *
  * Sengaja dipisah dari `kirimNilai`, bukan ditambah satu parameter di sana.
@@ -246,7 +284,20 @@ export async function kirimNilai({ kitab, judul, benar, jumlah, nilai, kelas }) 
  */
 export async function kirimJalur({ jalur, judul, benar, jumlah, nilai, kelas, hari, perBab }) {
   const murid = muridAktif();
-  if (!murid) return { ok: false, error: 'Murid belum terdaftar di peramban ini.' };
+  // BELUM MASUK, tetapi hasil ujiannya sudah ada di tangan.
+  //
+  // Dulu jalur ini langsung berhenti di sini: tidak dikirim, tidak disimpan,
+  // dan hilang begitu layar ditutup. Itu bukan kemungkinan teoretis — murid
+  // yang membuka tautan lalu menekan "Lanjutkan" (atau baru mengisi nama
+  // sesudah selesai ujian) memang belum punya nama+PIN di perambannya, dan
+  // justru merekalah yang paling sering memakai remedial.
+  //
+  // Jadi hasilnya DICATAT lebih dulu. Begitu murid masuk, `kirimAntre` akan
+  // mengisi nama+PIN pada catatan ini lalu mengirimkannya.
+  if (!murid) {
+    tulisAntre([...antre(), catatanTanpaAkun({ jalur, judul, benar, jumlah, nilai, kelas, hari, perBab })]);
+    return { ok: false, belumMasuk: true, antre: true, error: 'Masuk dulu supaya hasil ini tercatat atas namamu.' };
+  }
 
   // Rincian per bab dirampingkan ke bentuk pendek: { 'x-wahyu': [9, 10] }.
   // Tanpa ini isi permintaan membengkak oleh nama bab yang panjang dan tidak
@@ -301,10 +352,20 @@ export async function kirimJalur({ jalur, judul, benar, jumlah, nilai, kelas, ha
  */
 export async function kirimAntre() {
   const a = antre();
-  if (!a.length || !tersambung() || !muridAktif()) return { terkirim: 0, sisa: a.length };
+  if (!a.length || !tersambung()) return { terkirim: 0, sisa: a.length };
+
+  const murid = muridAktif();
   const sisa = [];
   let terkirim = 0;
-  for (const isi of a) {
+  for (let isi of a) {
+    // Catatan yang dibuat sebelum murid masuk belum punya nama+PIN. Begitu ia
+    // masuk, nama itu ditempelkan di sini lalu dikirim — inilah yang membuat
+    // hasil remedial tidak hilang walau ujiannya selesai sebelum mendaftar.
+    if (isi.butuhAkun) {
+      if (!murid) { sisa.push(isi); continue; }
+      const { butuhAkun, ...siap } = isi;
+      isi = { ...siap, nama: murid.nama, pin: murid.pin, kelas: siap.kelas || murid.kelas };
+    }
     const r = await panggil(isi);
     if (r.ok) { terkirim++; continue; }
     sisa.push(isi);

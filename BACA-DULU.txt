@@ -310,6 +310,18 @@ YANG PERLU DIKETAHUI
   diterima, jadi tidak diulang selamanya. Dulu SEMUA jawaban gagal dibuang,
   termasuk "Aksi tidak dikenal" dari server versi lama, sehingga hasil remedial
   murid hilang diam-diam sesudah layar mengatakan "ditahan".
+- HASIL REMEDIAL/PENGAYAAN TETAP DICATAT WALAU MURID BELUM MASUK. Murid yang
+  membuka tautan lalu menekan "Lanjutkan" belum punya nama + PIN di
+  perambannya. Kalau ia menempuh remedial seperti itu, hasilnya disimpan di
+  peramban dan layar hasil menulis "ditahan; masuk supaya tercatat atas
+  namamu". Begitu ia masuk, hasil itu langsung dikirim memakai namanya.
+  Nilai ujian BAB berbeda: yang itu tidak disimpan tanpa nama, karena angkanya
+  harus tercatat atas nama murid — layarnya menyarankan masuk lebih dulu.
+- Tab `Rekap Nilai` ditulis ulang dari sel A1 setiap kali ada nilai masuk.
+  Lebar rentangnya memakai jumlah kolom JUDUL, dan baris murid yang lebih
+  pendek diisi sel kosong. Tanpa itu, satu baris murid tanpa nilai bisa
+  membuat seluruh penulisan gagal dan judul kolom bergeser — nilai remedial
+  lalu tampak masuk ke kolom pengayaan, tanpa galat apa pun di layar.
 
 KODE DEBUG (HANYA UNTUK MENGUJI)
 
