@@ -52,6 +52,13 @@ const KEPALA = `/**
  *   8. Buka lagi permainan. Panel obrolan tidak lagi menulis
  *      "belum dipasang".
  *
+ * CARA MEMASTIKAN TIDAK ADA YANG TERPOTONG
+ *   Berkas ini 647 baris. Setelah menempel, tekan Ctrl+End di editor: kursor
+ *   harus berhenti di fungsi TERAKHIR bernama obrolanGuru. Lalu Ctrl+F dan
+ *   cari obrolanAmbil — kalau tidak ketemu, bagian obrolan tidak ikut
+ *   tersimpan, dan panel obrolan akan tetap berkata "belum dipasang"
+ *   walaupun nilai dan rekap sudah jalan normal.
+ *
  * PENTING: langkah 7 tidak boleh dilewati. Tanpa "New version", URL /exec
  * masih menjalankan kode LAMA, dan obrolan maupun nilai akan gagal.
  *
