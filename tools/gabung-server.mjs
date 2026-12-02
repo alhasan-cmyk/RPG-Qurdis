@@ -53,9 +53,9 @@ const KEPALA = `/**
  *      "belum dipasang".
  *
  * CARA MEMASTIKAN TIDAK ADA YANG TERPOTONG
- *   Berkas ini 647 baris. Setelah menempel, tekan Ctrl+End di editor: kursor
+ *   Berkas ini 822 baris. Setelah menempel, tekan Ctrl+End di editor: kursor
  *   harus berhenti di fungsi TERAKHIR bernama obrolanGuru. Lalu Ctrl+F dan
- *   cari obrolanAmbil — kalau tidak ketemu, bagian obrolan tidak ikut
+ *   cari catatSistem — kalau tidak ketemu, bagian obrolan tidak ikut
  *   tersimpan, dan panel obrolan akan tetap berkata "belum dipasang"
  *   walaupun nilai dan rekap sudah jalan normal.
  *

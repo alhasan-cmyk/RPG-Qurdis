@@ -53,6 +53,15 @@ var JEDA_PESAN_MS = 1200;          // satu murid tidak bisa membanjiri ruang
 var BATAS_TAHAN_MS = 9000;         // lama `obrolanAmbil` menunggu pesan baru
 var JEDA_PANTAU_MS = 200;          // jarak antar-pemeriksaan saat menunggu
 
+// Nama penulis untuk pesan yang BUKAN dari murid: pengumuman kelulusan.
+//
+// Ditulis sebagai konstanta karena dua tempat harus setuju: `catatSistem` yang
+// menulisnya, dan `obrolanTulis` yang HARUS menolak nama ini. Tanpa penjagaan
+// itu, murid bisa mendaftar dengan nama "Pengumuman" lalu menulis kabar palsu
+// atas nama sekolah — dan teman-temannya tidak punya cara membedakannya.
+var NAMA_SISTEM = 'Pengumuman';
+var AVATAR_SISTEM = 'pengumuman';
+
 // Kolom `Ms` adalah waktu epoch (Date.now()) dan HANYA dipakai untuk pembatas
 // jeda. Jam yang bisa dibaca manusia ada di `Waktu`, tetapi membandingkannya
 // dengan Date.now() tidak bisa dipercaya: `Waktu` ditulis dalam zona waktu
@@ -138,6 +147,48 @@ function bacaObrolan(s, kelas) {
   return keluar;
 }
 
+/* -------------------------------------------------------------- penulis sistem */
+
+/**
+ * Tulis satu baris obrolan ATAS NAMA SISTEM (pengumuman), bukan atas nama murid.
+ *
+ * Kenapa fungsi terpisah, bukan memakai `obrolanTulis`
+ *   `obrolanTulis` memeriksa PIN dengan `cekPin`, karena ia melayani permintaan
+ *   dari peramban dan tidak boleh percaya apa pun yang dikirim. Pengumuman
+ *   datang dari server sendiri (sesudah nilai tersimpan), jadi tidak ada PIN
+ *   yang bisa diperiksa — memanggil `obrolanTulis` akan selalu dijawab
+ *   "Nama/PIN kosong" dan pengumumannya tidak pernah muncul.
+ *
+ * Kenapa TIDAK boleh dipanggil dari peramban
+ *   Fungsi ini tidak diperiksa PIN-nya. `doPost` sengaja tidak meneruskannya,
+ *   dan tidak boleh pernah meneruskannya: siapa pun yang bisa memanggilnya
+ *   bisa menulis apa saja atas nama sekolah.
+ *
+ * `kelas` sudah berupa ruang ('X', 'XI', 'XII'), bukan kelas panjang dari tab
+ * `Akun`. Pemanggil yang memotongnya lewat `kelasRuang`, karena hanya di sana
+ * bentuk "X-M / X-13" diketahui.
+ *
+ * Dipanggil dari Code.gs: `tulisNilai` (lulus bab) dan `tulisJalur` (lulus
+ * remedial/pengayaan). Kegagalan menulis pengumuman TIDAK BOLEH membatalkan
+ * nilai yang sudah tersimpan, jadi pemanggilnya membungkus dengan try.
+ */
+function catatSistem(kelas, pesan) {
+  var ruang = String(kelas || '');
+  if (!ruang) return { ok: false, error: 'Ruang kosong.' };
+
+  var teks = rapikanPesan(pesan);
+  if (!teks) return { ok: false, error: 'Pesan kosong.' };
+  if (teks.length > PANJANG_PESAN) teks = teks.slice(0, PANJANG_PESAN - 1) + '…';
+
+  var s = lembar(TAB_OBROLAN, KOLOM_OBROLAN);
+  var baris = bacaObrolan(s, ruang);
+  var no = nomorTerakhir(baris) + 1;
+  s.appendRow([ruang, now(), NAMA_SISTEM, AVATAR_SISTEM, teks, no, Date.now()]);
+
+  pangkasObrolan(s, ruang);
+  return { ok: true, no: no, kelas: ruang };
+}
+
 /* ------------------------------------------------------------------ tulis */
 
 /**
@@ -148,7 +199,16 @@ function bacaObrolan(s, kelas) {
  * SIAPA penulisnya atau DI RUANG MANA ia menulis.
  */
 function obrolanTulis(isi) {
-  var akun = cekPin(String(isi.nama || '').trim(), String(isi.pin || '').trim());
+  var nama = String(isi.nama || '').trim();
+
+  // Nama penulis sistem tidak boleh dipakai murid. Tanpa ini, murid yang
+  // mendaftar dengan nama "Pengumuman" bisa menulis kabar kelulusan palsu dan
+  // teman-temannya tidak punya cara membedakannya dari pengumuman sungguhan.
+  if (samaPersis(nama.toLowerCase(), NAMA_SISTEM.toLowerCase())) {
+    return { ok: false, error: 'Nama itu dipakai untuk pengumuman sekolah. Pakai namamu sendiri.' };
+  }
+
+  var akun = cekPin(nama, String(isi.pin || '').trim());
   if (!akun.ok) return akun;
 
   var kelas = kelasRuang(akun.kelas);

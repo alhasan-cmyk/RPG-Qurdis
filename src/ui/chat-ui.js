@@ -575,12 +575,27 @@ export class ChatUI {
   }
 
   drawRow(ctx, r, left, right, y) {
-    const name = `portrait_${r.m.avatar || 'player_m'}`;
-    const img = assets.images.get(name) ?? assets.images.get('portrait_player_m');
+    // Pengumuman sistem: tanpa potret pemain. Dulu ia memakai potret cadangan
+    // milik pemain, sehingga kabar dari sekolah tampak seperti ditulis seorang
+    // murid. Sekarang ia mendapat pita warna sendiri dan label "Pengumuman",
+    // supaya tidak mungkin tertukar dengan pesan teman sekelas.
+    const nama = r.m.sistem ? '' : `portrait_${r.m.avatar || 'player_m'}`;
+    const img = nama ? (assets.images.get(nama) ?? assets.images.get('portrait_player_m')) : null;
     const ax = r.own ? right - AVATAR : left;
     if (img) ctx.drawImage(img, 0, 0, img.width, img.height, ax, y, AVATAR, AVATAR);
     const tx = r.own ? right - AVATAR - 10 : left + AVATAR + 10;
     const align = r.own ? 'right' : 'left';
+
+    if (r.m.sistem) {
+      // Pita tipis di kiri baris: mata menemukannya sebelum membaca namanya.
+      ctx.fillStyle = UI.red;
+      ctx.fillRect(left, y - 2, 3, r.h - 6);
+      text(ctx, 'Pengumuman', tx, y, { font: UI.font, align, color: UI.red });
+      r.lines.forEach((l, i) => text(ctx, l, tx, y + 16 + i * 20,
+        { font: UI.fontBig, align, color: '#3a2a2a' }));
+      return;
+    }
+
     text(ctx, r.own ? 'Kamu' : r.m.name, tx, y, { font: UI.font, align, color: r.own ? '#3f6f2a' : UI.red });
     r.lines.forEach((l, i) => text(ctx, l, tx, y + 16 + i * 20, { font: UI.fontBig, align }));
   }
