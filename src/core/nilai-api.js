@@ -54,7 +54,15 @@ export function muridAktif() {
   } catch { return null; }
 }
 
-function simpanMurid(d) {
+/**
+ * Simpan identitas murid di peramban ini.
+ *
+ * Diekspor karena `src/systems/chat.js` perlu menaikkan penanda `terdaftar`
+ * setelah ia berhasil mendaftarkan akun yang tertunda. Tanpa itu, penanda
+ * `false` menempel selamanya dan obrolan menolak terus walau pendaftarannya
+ * sudah berhasil.
+ */
+export function simpanMurid(d) {
   try { localStorage.setItem(KEY_MURID, JSON.stringify(d)); } catch {}
 }
 
@@ -298,10 +306,33 @@ export async function kirimAntre() {
   let terkirim = 0;
   for (const isi of a) {
     const r = await panggil(isi);
-    if (r.ok) terkirim++;
-    else if (r.offline) sisa.push(isi);
-    // Ditolak karena di bawah batas/duplikat: dibuang, tidak perlu diulang.
+    if (r.ok) { terkirim++; continue; }
+    sisa.push(isi);
+    if (ditolakTetap(r)) {
+      // Penolakan RESMI: nilai di bawah batas, PIN salah, jalur tidak dikenal.
+      // Ini tidak akan pernah diterima, jadi tidak diulang — kalau diulang tiap
+      // kali game dibuka, antrean penuh oleh kiriman yang memang ditolak.
+      sisa.pop();
+    }
   }
   tulisAntre(sisa);
   return { terkirim, sisa: sisa.length };
+}
+
+/**
+ * Apakah server MENOLAK isi ini dengan alasan yang tidak akan berubah.
+ *
+ * Perbedaan ini pernah salah: dulu semua jawaban `ok:false` dibuang dari
+ * antrean. Apps Script yang BELUM di-deploy ulang menjawab
+ * "Aksi tidak dikenal: jalur" — dan hasil remedial murid ikut terhapus dari
+ * antrean, padahal server belum pernah menerimanya. Murid melihat "ditahan",
+ * lalu hasilnya hilang tanpa jejak begitu ia membuka Rekap Belajar.
+ *
+ * Jadi yang dibuang HANYA penolakan yang datang dari aturan: batas 80%,
+ * PIN salah, atau isi yang tidak sah. Jawaban lain — termasuk "aksi tidak
+ * dikenal" — berarti "belum diterima", dan disimpan untuk dicoba lagi.
+ */
+function ditolakTetap(r) {
+  if (r.ditolak === true) return true;
+  return /PIN tidak cocok|Nama belum terdaftar|Nama\/PIN kosong|Jalur tidak dikenal/i.test(r.error ?? '');
 }

@@ -1226,6 +1226,42 @@ for (const k of ['X', 'XI', 'XII']) {
     globalThis.localStorage = simpanLs;
   }
 
+  // --- antrean: HANYA penolakan resmi yang dibuang
+  // Dulu `kirimAntre` membuang SETIAP jawaban ok:false. Apps Script yang belum
+  // di-deploy ulang menjawab "Aksi tidak dikenal: jalur", sehingga hasil remedial
+  // murid terhapus dari antrean padahal server belum pernah menerimanya: murid
+  // melihat "ditahan", lalu nilainya hilang. Tiga keadaan di bawah menjaganya.
+  {
+    const simpan = globalThis.fetch;
+    const simpanLs = globalThis.localStorage;
+    const isiLs = {};
+    globalThis.localStorage = {
+      getItem: (k) => (k in isiLs ? isiLs[k] : null),
+      setItem: (k, v) => { isiLs[k] = String(v); },
+      removeItem: (k) => { delete isiLs[k]; },
+    };
+    isiLs.lk_murid = JSON.stringify({ nama: 'uji', kelas: 'X-M / X-13', pin: '1234', terdaftar: true });
+
+    isiLs.lk_nilai_antre = JSON.stringify([{ aksi: 'nilai', nama: 'uji', pin: '1234', nilai: 70 }]);
+    globalThis.fetch = async () => ({ text: async () => '{"ok":false,"ditolak":true,"error":"Nilai di bawah 80%."}' });
+    await api.kirimAntre();
+    ok('antrean: nilai yang DITOLAK resmi dibuang, tidak diulang selamanya', api.jumlahAntre() === 0,
+      String(api.jumlahAntre()));
+
+    isiLs.lk_nilai_antre = JSON.stringify([{ aksi: 'jalur', nama: 'uji', pin: '1234', nilai: 62 }]);
+    globalThis.fetch = async () => { throw new Error('offline'); };
+    await api.kirimAntre();
+    ok('antrean: jaringan putus -> tetap disimpan', api.jumlahAntre() === 1, String(api.jumlahAntre()));
+
+    globalThis.fetch = async () => ({ text: async () => '{"ok":false,"error":"Aksi tidak dikenal: jalur"}' });
+    await api.kirimAntre();
+    ok('antrean: server lama (aksi belum ada) -> TIDAK dibuang', api.jumlahAntre() === 1,
+      String(api.jumlahAntre()));
+
+    globalThis.fetch = simpan;
+    globalThis.localStorage = simpanLs;
+  }
+
   const sumberApi = baca('src/core/nilai-api.js');
   ok('nilai-api: kirimJalur mengirim aksi jalur (bukan aksi nilai)',
     /aksi: 'jalur'/.test(sumberApi));
